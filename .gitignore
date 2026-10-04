@@ -45,3 +45,6 @@ postgres_data/
 
 # Misc
 *.local
+frontend/.npm-cache/
+backend/.tools/
+backend/.cache/
