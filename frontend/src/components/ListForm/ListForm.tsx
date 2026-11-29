@@ -3,6 +3,7 @@ import { useSubmission } from '../../hooks/useSubmission';
 import { normalizeText } from '../../shared/shoppingValidation';
 import Button from '../UI/button/Button/Button';
 import TextField from '../UI/input/TextField/TextField';
+import cls from './ListForm.module.css';
 
 type Props = {
   initialName?: string;
@@ -14,6 +15,7 @@ export default function ListForm({ initialName = '', onSave }: Props) {
   const submission = useSubmission();
   return (
     <form
+      className={cls.form}
       onSubmit={(event) => {
         event.preventDefault();
         void submission.submit(async (key) => {
@@ -29,9 +31,15 @@ export default function ListForm({ initialName = '', onSave }: Props) {
         error={submission.fieldErrors.name}
         onChange={(event) => setName(event.target.value)}
       />
-      {submission.error && <p role="alert">{submission.error}</p>}
+      {submission.error && (
+        <p role="alert" className={cls.error}>
+          {submission.error}
+        </p>
+      )}
       {submission.retry && (
-        <p>Повторите отправку того же действия. Данные сохранены.</p>
+        <p className={cls.retryHint}>
+          Повторите отправку того же действия. Данные сохранены.
+        </p>
       )}
       <Button type="submit" disabled={submission.pending}>
         {submission.pending
