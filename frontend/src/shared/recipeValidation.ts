@@ -46,18 +46,24 @@ export function recipeToDraft(recipe?: Recipe): RecipeDraft {
       cookingTimeMinutes: '30',
       categoryCode: '',
       ingredients: [{ name: '', quantity: '', unit: '' }],
-      steps: [{ text: '' }],
+      coverMediaId: null,
+      steps: [{ text: '', mediaIds: [] }],
     };
   return {
     title: recipe.title,
     cookingTimeMinutes: String(recipe.cookingTimeMinutes),
     categoryCode: recipe.categoryCode,
+    coverMediaId: recipe.cover?.id ?? null,
     ingredients: recipe.ingredients.map(({ name, quantity, unit }) => ({
       name,
       quantity: quantity ?? '',
       unit,
     })),
-    steps: recipe.steps.map(({ id, text }) => ({ stepId: id, text })),
+    steps: recipe.steps.map(({ id, text, media }) => ({
+      stepId: id,
+      text,
+      mediaIds: media.map(({ id }) => id),
+    })),
   };
 }
 
@@ -139,12 +145,14 @@ export function normalizeRecipe(
     total += length;
     if (total > recipeLimits.totalText)
       invalid('steps', 'Все шаги вместе: не более 50000 символов');
-    return id === undefined ? { text } : { id, text };
+    const mediaIds = [...step.mediaIds];
+    return id === undefined ? { text, mediaIds } : { id, text, mediaIds };
   });
   const result = {
     title,
     cookingTimeMinutes: minutes,
     categoryCode: draft.categoryCode,
+    coverMediaId: draft.coverMediaId,
     ingredients,
     steps,
   };

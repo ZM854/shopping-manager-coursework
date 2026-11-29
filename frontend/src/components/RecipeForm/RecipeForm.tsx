@@ -1,14 +1,17 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import type {
   Recipe,
   RecipeCategory,
   RecipeDraft,
+  RecipeMedia,
+  RecipeMediaAccessItem,
   SaveRecipeRequest,
 } from '../../models/recipe';
 import { useSubmission } from '../../hooks/useSubmission';
 import { useSessionActionGuard } from '../../hooks/useSessionActionGuard';
 import { ApiError } from '../../services/api';
+import type { MediaPurpose } from '../../services/recipeMediaService';
 import {
   normalizeRecipe,
   normalizeStepText,
@@ -17,6 +20,9 @@ import {
 } from '../../shared/recipeValidation';
 import Button from '../UI/button/Button/Button';
 import TextField from '../UI/input/TextField/TextField';
+import { useRecipeImages } from '../RecipeMedia/useRecipeImages';
+import RecipeMediaFields from './RecipeMediaFields';
+import { useRecipeMediaUpload, type MediaTarget } from './useRecipeMediaUpload';
 import cls from './RecipeForm.module.css';
 
 type Props = {
@@ -36,25 +42,161 @@ export default function RecipeForm({
   onSaved,
   onCancel,
 }: Props) {
-  const { register, control, getValues } = useForm<RecipeDraft>({
+  const { register, control, getValues, setValue } = useForm<RecipeDraft>({
     defaultValues: recipeToDraft(recipe),
   });
   const ingredients = useFieldArray({ control, name: 'ingredients' });
   const steps = useFieldArray({ control, name: 'steps' });
   const texts = useWatch({ control, name: 'steps' });
+  const coverId = useWatch({ control, name: 'coverMediaId' });
   const submission = useSubmission();
   const guard = useSessionActionGuard();
   const prefix = useId();
   const attempt = useRef<{ key: string; body: SaveRecipeRequest } | null>(null);
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState('');
+  const [pickerError, setPickerError] = useState<{
+    target: MediaTarget;
+    message: string;
+  }>();
+  const uploads = useRecipeMediaUpload((target, media) => {
+    if (target === 'cover') {
+      const previous = getValues('coverMediaId');
+      setValue('coverMediaId', media.id);
+      return previous;
+    }
+    const field = `steps.${target}.mediaIds` as const;
+    setValue(field, [...getValues(field), media.id]);
+    return null;
+  });
+  const storedMedia = useMemo(() => {
+    const mediaById = new Map<string, RecipeMedia>();
+    if (recipe?.cover) mediaById.set(recipe.cover.id, recipe.cover);
+    for (const step of recipe?.steps ?? [])
+      for (const media of step.media) mediaById.set(media.id, media);
+    return mediaById;
+  }, [recipe]);
+  const previewItems = useMemo(
+    () =>
+      Array.from(
+        storedMedia.values(),
+        ({ id, purpose }): RecipeMediaAccessItem => ({
+          mediaId: id,
+          variant:
+            purpose === 'step-video'
+              ? 'poster'
+              : purpose === 'step-image'
+                ? 'image'
+                : 'cover',
+        }),
+      ),
+    [storedMedia],
+  );
+  const form = useRef<HTMLFormElement>(null);
+  const images = useRecipeImages(form, previewItems);
+
+  const mediaLocked = uploads.selection !== null;
   const locked = submission.pending || submission.retry || conflict;
   const errors = submission.fieldErrors;
   const length = (text: string) => [...normalizeStepText(text)].length;
   const total = texts.reduce((sum, step) => sum + length(step.text), 0);
 
+  function selectFile(
+    target: MediaTarget,
+    file: File,
+    purpose: MediaPurpose | null,
+  ) {
+    if (locked || uploads.hasSelection()) return;
+    const maxSize = purpose === 'step-video' ? 50 : 15;
+    const reject = (message: string) => setPickerError({ target, message });
+    if (!purpose) return reject('Выберите файл одного из указанных форматов.');
+    if (file.size === 0) return reject('Выбранный файл пуст.');
+    if (file.size > maxSize * 1024 * 1024)
+      return reject(`Размер файла превышает ${maxSize} МиБ.`);
+    if (target !== 'cover') {
+      const steps = getValues('steps');
+      const current = steps[target].mediaIds;
+      const all = steps.flatMap((step) => step.mediaIds);
+      if (current.length >= 4)
+        return reject('На шаг можно добавить до 4 вложений.');
+      if (all.length >= 20)
+        return reject('На рецепт можно добавить до 20 вложений шагов.');
+      if (purpose === 'step-video') {
+        const isVideo = (id: string) =>
+          (uploads.uploaded[id]?.media ?? storedMedia.get(id))?.purpose ===
+          'step-video';
+        if (current.some(isVideo))
+          return reject('На шаг можно добавить одно видео.');
+        if (all.filter(isVideo).length >= 5)
+          return reject('На рецепт можно добавить до 5 видео.');
+      }
+    }
+    if (!crypto.subtle || !crypto.randomUUID)
+      return reject(
+        'Откройте приложение через localhost или HTTPS для загрузки файлов.',
+      );
+    setPickerError(undefined);
+    uploads.select(target, file, purpose);
+  }
+
+  function mediaFields(target: MediaTarget, inputId: string, ids: string[]) {
+    const isCover = target === 'cover';
+    const field = isCover
+      ? 'coverMediaId'
+      : (`steps.${target}.mediaIds` as const);
+    return (
+      <RecipeMediaFields
+        inputId={inputId}
+        step={isCover ? undefined : target + 1}
+        images={images}
+        items={ids.flatMap((id) => {
+          const uploaded = uploads.uploaded[id];
+          const media = uploaded?.media ?? storedMedia.get(id);
+          return media ? [{ media, file: uploaded?.file }] : [];
+        })}
+        disabled={mediaLocked}
+        pending={
+          uploads.selection?.target === target
+            ? {
+                ...uploads.selection,
+                failure: uploads.failure,
+                stage: uploads.stage,
+              }
+            : undefined
+        }
+        error={
+          pickerError?.target === target ? pickerError.message : errors[field]
+        }
+        onSelect={(file, purpose) => selectFile(target, file, purpose)}
+        onRemove={(id) => {
+          if (isCover) setValue('coverMediaId', null);
+          else
+            setValue(
+              `steps.${target}.mediaIds`,
+              ids.filter((item) => item !== id),
+            );
+          setPickerError(undefined);
+          uploads.discard(id);
+        }}
+        onMove={
+          isCover
+            ? undefined
+            : (from, to) => {
+                const next = [...ids];
+                const [moved] = next.splice(from, 1);
+                next.splice(to, 0, moved);
+                setValue(`steps.${target}.mediaIds`, next);
+                setNotice(`Вложение перемещено на позицию ${to + 1}`);
+              }
+        }
+        onRetry={uploads.retry}
+        onRemoveSelection={uploads.removeSelection}
+      />
+    );
+  }
+
   function save() {
-    if (conflict) return;
+    if (conflict || uploads.hasSelection()) return;
     void submission.submit(async (key) => {
       const check = guard();
       if (attempt.current?.key !== key) {
@@ -82,6 +224,7 @@ export default function RecipeForm({
 
   return (
     <form
+      ref={form}
       className={cls.form}
       noValidate
       onSubmit={(event) => {
@@ -127,6 +270,7 @@ export default function RecipeForm({
           ))}
         </select>
         {errors.categoryCode && <p role="alert">{errors.categoryCode}</p>}
+        {mediaFields('cover', `${prefix}-cover`, coverId ? [coverId] : [])}
       </fieldset>
       <fieldset disabled={locked} className={cls.group}>
         <legend>Ингредиенты</legend>
@@ -158,11 +302,12 @@ export default function RecipeForm({
             <Button
               type="button"
               variant="outlined"
+              tone="danger"
               disabled={ingredients.fields.length === 1}
               onClick={() => ingredients.remove(i)}
               aria-label={`Удалить ингредиент ${i + 1}`}
             >
-              Удалить
+              Удалить ингредиент
             </Button>
           </fieldset>
         ))}
@@ -203,14 +348,20 @@ export default function RecipeForm({
             {errors[`steps.${i}.text`] && (
               <p role="alert">{errors[`steps.${i}.text`]}</p>
             )}
+            {mediaFields(
+              i,
+              `${prefix}-${field.id}-media`,
+              texts[i]?.mediaIds ?? [],
+            )}
             <div className={cls.actions}>
               <Button
                 type="button"
                 variant="outlined"
-                disabled={i === 0}
+                disabled={mediaLocked || i === 0}
                 aria-label={`Шаг ${i + 1}: выше`}
                 onClick={() => {
                   steps.move(i, i - 1);
+                  setPickerError(undefined);
                   setNotice(`Шаг перемещён на позицию ${i}`);
                 }}
               >
@@ -219,10 +370,11 @@ export default function RecipeForm({
               <Button
                 type="button"
                 variant="outlined"
-                disabled={i === steps.fields.length - 1}
+                disabled={mediaLocked || i === steps.fields.length - 1}
                 aria-label={`Шаг ${i + 1}: ниже`}
                 onClick={() => {
                   steps.move(i, i + 1);
+                  setPickerError(undefined);
                   setNotice(`Шаг перемещён на позицию ${i + 2}`);
                 }}
               >
@@ -231,11 +383,17 @@ export default function RecipeForm({
               <Button
                 type="button"
                 variant="outlined"
-                disabled={steps.fields.length === 1}
+                tone="danger"
+                disabled={mediaLocked || steps.fields.length === 1}
                 aria-label={`Удалить шаг ${i + 1}`}
-                onClick={() => steps.remove(i)}
+                onClick={() => {
+                  for (const id of getValues(`steps.${i}.mediaIds`))
+                    uploads.discard(id);
+                  steps.remove(i);
+                  setPickerError(undefined);
+                }}
               >
-                Удалить
+                Удалить шаг
               </Button>
             </div>
           </fieldset>
@@ -245,8 +403,8 @@ export default function RecipeForm({
         <Button
           type="button"
           variant="outlined"
-          disabled={steps.fields.length >= recipeLimits.steps}
-          onClick={() => steps.append({ text: '' })}
+          disabled={mediaLocked || steps.fields.length >= recipeLimits.steps}
+          onClick={() => steps.append({ text: '', mediaIds: [] })}
         >
           Добавить шаг
         </Button>
@@ -278,7 +436,10 @@ export default function RecipeForm({
         </>
       )}
       <div className={cls.actions}>
-        <Button type="submit" disabled={submission.pending || conflict}>
+        <Button
+          type="submit"
+          disabled={submission.pending || mediaLocked || conflict}
+        >
           {submission.pending
             ? 'Сохранение…'
             : submission.retry
@@ -289,7 +450,10 @@ export default function RecipeForm({
           type="button"
           variant="outlined"
           disabled={submission.pending}
-          onClick={onCancel}
+          onClick={() => {
+            if (!submission.retry) uploads.cancelAll();
+            onCancel();
+          }}
         >
           Отмена
         </Button>

@@ -32,6 +32,7 @@
 
 .filled:hover {
   background: var(--accent-hover);
+  color: var(--text-on-accent);
 }
 
 .outlined {
@@ -76,4 +77,12 @@
 
 .button:not(:disabled):active {
   transform: translateY(1px);
+}
+
+.actionLink {
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  text-align: center;
+  text-decoration: none;
 }

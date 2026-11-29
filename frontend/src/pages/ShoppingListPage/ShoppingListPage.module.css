@@ -6,5 +6,12 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
+}
+
+.actions > button,
+.page > button {
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--icon-button-size);
 }

@@ -27,8 +27,8 @@
   --surface: #f7f8f6;
   --surface-selected: #eaf2df;
   --surface-alt: #eef1ed;
-  --accent: #5c8e35;
-  --accent-hover: #4f7c2e;
+  --accent: #46732a;
+  --accent-hover: #385d21;
   --text: #1f2921;
   --text-on-accent: #ffffff;
   --text-secondary: #657066;
@@ -103,9 +103,13 @@ ol {
 }
 
 a {
-  color: inherit;
-  text-decoration: none;
+  color: var(--accent);
+  text-underline-offset: 0.18em;
   cursor: pointer;
+}
+
+a:hover {
+  color: var(--accent-hover);
 }
 
 button {

@@ -10,15 +10,34 @@
 }
 .group,
 .row {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border: 0;
   margin: 0;
 }
-.group legend,
-.row legend {
-  font-weight: 600;
-  padding: 0 6px;
+.group {
+  gap: 16px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.row {
+  padding: 16px;
+  background: var(--surface-alt);
+  border-radius: var(--radius-md);
+}
+.group > legend,
+.row > legend {
+  float: left;
+  width: 100%;
+  font-weight: 700;
+}
+.group > legend {
+  font-size: var(--fs-h2);
+}
+.row > legend {
+  color: var(--accent);
+  font-size: var(--fs-h3);
+}
+.row input:not([type='file']) {
+  background: var(--bg);
 }
 .form select,
 .form textarea {
@@ -35,8 +54,11 @@
   min-height: 160px;
   resize: vertical;
 }
-.form :disabled {
-  opacity: 0.65;
+.form select:focus-visible,
+.form textarea:focus-visible,
+.media input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .form [aria-invalid='true'] {
   border-color: var(--danger, #b42318);
@@ -44,9 +66,86 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
+}
+.actions > button,
+.group > button,
+.row > button {
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--icon-button-size);
+  justify-self: start;
+}
+.row > .actions {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .hint {
   color: var(--text-secondary);
   margin: 0;
+}
+.media,
+.attachments,
+.attachment {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.media {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.row .media {
+  background: var(--bg);
+}
+.media > label {
+  font-weight: 700;
+}
+.media input {
+  width: 100%;
+  max-width: 100%;
+  font-size: var(--fs-small);
+}
+.media input::file-selector-button {
+  min-height: var(--icon-button-size);
+  margin-right: 8px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-selected);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.media input:not(:disabled)::file-selector-button:hover {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.media input:disabled {
+  opacity: 0.5;
+}
+.attachments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.attachment {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+.attachment > span:first-of-type {
+  font-weight: 700;
+}
+.preview {
+  width: min(100%, 200px);
+  max-height: 150px;
+  object-fit: contain;
+  object-position: left;
+}
+.savedPreview {
+  width: min(100%, 240px);
 }

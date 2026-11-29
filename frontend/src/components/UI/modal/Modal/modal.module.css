@@ -18,6 +18,10 @@
   outline: none;
 }
 
+.modal.wide {
+  width: min(100%, 56rem);
+}
+
 @media (max-width: 30rem) {
   .backdrop {
     align-items: flex-end;

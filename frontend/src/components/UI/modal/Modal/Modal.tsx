@@ -1,14 +1,21 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import cls from "./modal.module.css";
+import { useEffect, useRef, type ReactNode } from 'react';
+import cls from './modal.module.css';
 
 type ModalProps = {
   isOpen: boolean;
   onClose: () => void;
   children: ReactNode;
   ariaLabel?: string;
+  wide?: boolean;
 };
 
-const Modal = ({ isOpen, onClose, children, ariaLabel = 'Диалог' }: ModalProps) => {
+const Modal = ({
+  isOpen,
+  onClose,
+  children,
+  ariaLabel = 'Диалог',
+  wide,
+}: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -36,7 +43,7 @@ const Modal = ({ isOpen, onClose, children, ariaLabel = 'Диалог' }: ModalP
     <div className={cls.backdrop} onClick={onClose}>
       <div
         ref={dialogRef}
-        className={cls.modal}
+        className={wide ? `${cls.modal} ${cls.wide}` : cls.modal}
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}

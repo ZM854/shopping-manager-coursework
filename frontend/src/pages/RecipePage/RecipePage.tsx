@@ -6,9 +6,16 @@ import { useScaffold } from '../../hooks/useScaffold';
 import { recipeService } from '../../services/recipeService';
 import { ApiError } from '../../services/api';
 import Button from '../../components/UI/button/Button/Button';
+import ActionLink from '../../components/UI/button/Button/ActionLink';
 import Modal from '../../components/UI/modal/Modal/Modal';
 import AlertDialog from '../../components/AlertDialog/AlertDialog';
+import RecipeMediaImage from '../../components/RecipeMedia/RecipeMediaImage';
+import RecipeVideo from '../../components/RecipeMedia/RecipeVideo';
+import { useRecipeImages } from '../../components/RecipeMedia/useRecipeImages';
+import type { RecipeMediaAccessItem } from '../../models/recipe';
 import cls from '../RecipesPage/RecipesPage.module.css';
+
+const noImages: RecipeMediaAccessItem[] = [];
 
 function RecipeContent({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -19,11 +26,22 @@ function RecipeContent({ id }: { id: string }) {
         recipeService.getRecipe(id, signal),
         recipeService.getCategories(signal),
       ]);
-      return { recipe, categories };
+      const images: RecipeMediaAccessItem[] = recipe.steps.flatMap(
+        ({ media }) =>
+          media.map(({ id, purpose }) => ({
+            mediaId: id,
+            variant: purpose === 'step-video' ? 'poster' : 'image',
+          })),
+      );
+      if (recipe.cover)
+        images.unshift({ mediaId: recipe.cover.id, variant: 'cover' });
+      return { recipe, categories, images };
     },
     [id],
   );
   const resource = useResource(load);
+  const section = useRef<HTMLElement>(null);
+  const images = useRecipeImages(section, resource.data?.images ?? noImages);
   const [deleting, setDeleting] = useState(false);
   const uncertain = useRef(false);
   const recipe = resource.data?.recipe;
@@ -67,7 +85,7 @@ function RecipeContent({ id }: { id: string }) {
   }
 
   return (
-    <section className={cls.page}>
+    <section className={cls.page} ref={section}>
       <Link to="/recipes">Все рецепты</Link>
       {resource.loading && <p role="status">Загрузка рецепта…</p>}
       {resource.error && !deleting && <p role="alert">{resource.error}</p>}
@@ -78,6 +96,16 @@ function RecipeContent({ id }: { id: string }) {
       )}
       {recipe && (
         <>
+          {recipe.cover && (
+            <div className={cls.detailCover}>
+              <RecipeMediaImage
+                media={recipe.cover}
+                images={images}
+                variant="cover"
+                alt={`Обложка рецепта «${recipe.title}»`}
+              />
+            </div>
+          )}
           <p>
             {recipe.cookingTimeMinutes} мин ·{' '}
             {
@@ -87,9 +115,12 @@ function RecipeContent({ id }: { id: string }) {
             }
           </p>
           <div className={cls.actions}>
-            <Link to={`/recipes/${id}/edit`}>Редактировать рецепт</Link>
+            <ActionLink to={`/recipes/${id}/edit`}>
+              Редактировать рецепт
+            </ActionLink>
             <Button
               tone="danger"
+              variant="outlined"
               disabled={resource.pending}
               onClick={() => setDeleting(true)}
             >
@@ -111,6 +142,28 @@ function RecipeContent({ id }: { id: string }) {
             {recipe.steps.map((step) => (
               <li key={step.id} value={step.position}>
                 <p className={cls.stepText}>{step.text}</p>
+                {step.media.length > 0 && (
+                  <div className={cls.stepMedia}>
+                    {step.media.map((media, index) =>
+                      media.purpose === 'step-video' ? (
+                        <RecipeVideo
+                          key={media.id}
+                          media={media}
+                          images={images}
+                          label={`Видео к шагу ${step.position}`}
+                        />
+                      ) : (
+                        <RecipeMediaImage
+                          key={media.id}
+                          media={media}
+                          images={images}
+                          variant="image"
+                          alt={`Фото ${index + 1} к шагу ${step.position}`}
+                        />
+                      ),
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ol>

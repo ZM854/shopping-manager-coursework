@@ -50,7 +50,8 @@ export async function performRequest(
   accessToken: string | null = null,
 ): Promise<Response> {
   const headers = new Headers(options.headers);
-  headers.set('Content-Type', 'application/json');
+  if (!headers.has('Content-Type'))
+    headers.set('Content-Type', 'application/json');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   logger.info('API', `${options.method || 'GET'} ${endpoint}`);
   // Auth uses this transport directly: it never triggers an automatic refresh.

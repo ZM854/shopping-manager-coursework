@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import ProfileIcon from '../../components/UI/svg/ProfileIcon/ProfileIcon';
 import ListIcon from '../../components/UI/svg/ListIcon/ListIcon';
+import RecipeIcon from '../../components/UI/svg/RecipeIcon/RecipeIcon';
 import cls from './BottomNavigation.module.css';
 
 const BottomNavigation = () => {
@@ -23,7 +24,7 @@ const BottomNavigation = () => {
           isActive ? `${cls.link} ${cls.active}` : cls.link
         }
       >
-        <ListIcon className={cls.icon} />
+        <RecipeIcon className={cls.icon} />
         <span>Рецепты</span>
       </NavLink>
 

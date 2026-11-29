@@ -132,6 +132,7 @@ function ShoppingListPage({ listId }: { listId: string }) {
       {resource.error && <p role="alert">{resource.error}</p>}
       {!resource.loading && (
         <Button
+          variant="outlined"
           disabled={resource.pending}
           onClick={() => void resource.reload()}
         >
@@ -142,6 +143,7 @@ function ShoppingListPage({ listId }: { listId: string }) {
         <>
           <div className={cls.actions}>
             <Button
+              variant="outlined"
               disabled={resource.pending}
               onClick={() => setSharing(true)}
             >
@@ -157,12 +159,14 @@ function ShoppingListPage({ listId }: { listId: string }) {
               Добавить товар
             </Button>
             <Button
+              variant="outlined"
               disabled={resource.pending}
               onClick={() => void markAll(true)}
             >
               Вычеркнуть всё
             </Button>
             <Button
+              variant="outlined"
               disabled={resource.pending}
               onClick={() => void markAll(false)}
             >
@@ -171,6 +175,7 @@ function ShoppingListPage({ listId }: { listId: string }) {
             <Button
               disabled={resource.pending}
               tone="danger"
+              variant="outlined"
               onClick={() => setClearing(true)}
             >
               Очистить список

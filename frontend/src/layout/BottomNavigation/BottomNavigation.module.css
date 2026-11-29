@@ -44,6 +44,7 @@
   gap: var(--space-1);
 
   color: var(--text-secondary);
+  text-decoration: none;
 
   transition:
     color var(--transition-fast),
@@ -52,12 +53,14 @@
 
 .link:hover {
   background: var(--surface-selected);
+  color: var(--accent);
 }
 
 .link:active { background: var(--surface-alt); }
 
 .active {
   color: var(--accent);
+  background: var(--surface-selected);
 }
 
 .icon {
@@ -70,4 +73,8 @@
 .link span {
   font-size: var(--fs-caption);
   font-weight: 500;
+}
+
+.active span {
+  font-weight: 700;
 }
